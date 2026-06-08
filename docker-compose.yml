@@ -1,0 +1,21 @@
+services:
+  hitmeup:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - hitmeup-data:/data
+    environment:
+      - NODE_ENV=production
+      - APP_URL=http://localhost:3000
+      - PLATFORM_HOST=localhost:3000
+      - SITE_DOMAIN=localhost
+      - SESSION_SECRET=${SESSION_SECRET:-dev-secret-change-in-production-32chars}
+      - ENCRYPTION_KEY=${ENCRYPTION_KEY:-dev-encryption-key-change-in-production-64hexchars000000}
+      - CRON_SECRET=${CRON_SECRET:-dev-cron-secret}
+      - MASTER_ADMIN_EMAIL=${MASTER_ADMIN_EMAIL:-admin@example.com}
+      - DATA_DIR=/data
+      - DATABASE_PATH=/data/hitmeup.db
+
+volumes:
+  hitmeup-data:
