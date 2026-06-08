@@ -17,8 +17,12 @@ FROM base AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+ARG NEXT_PUBLIC_PLATFORM_HOST=hitmeup.chessonchain.online
+ARG NEXT_PUBLIC_SITE_DOMAIN=chessonchain.online
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_PUBLIC_PLATFORM_HOST=$NEXT_PUBLIC_PLATFORM_HOST
+ENV NEXT_PUBLIC_SITE_DOMAIN=$NEXT_PUBLIC_SITE_DOMAIN
 RUN pnpm build
 
 FROM node:20-bookworm-slim AS runner
@@ -41,6 +45,9 @@ RUN mkdir -p /data/sites && chown -R nextjs:nodejs /data
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# pnpm standalone trace can miss native bindings
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.pnpm/better-sqlite3@12.10.0/node_modules/better-sqlite3 ./node_modules/better-sqlite3
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/.pnpm/bcrypt@6.0.0/node_modules/bcrypt ./node_modules/bcrypt
 
 USER nextjs
 EXPOSE 3000

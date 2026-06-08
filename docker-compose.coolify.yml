@@ -1,0 +1,47 @@
+# Coolify service — uses image built on VPS (docker build -t ghcr.io/david-glitc/hitmeup:latest .)
+services:
+  hitmeup:
+    container_name: hitmeup
+    image: ghcr.io/david-glitc/hitmeup:latest
+    pull_policy: never
+    networks:
+      - coolify
+      - default
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: 0.0.0.0
+      APP_URL: https://hitmeup.chessonchain.online
+      PLATFORM_HOST: hitmeup.chessonchain.online
+      SITE_DOMAIN: chessonchain.online
+      NEXT_PUBLIC_PLATFORM_HOST: hitmeup.chessonchain.online
+      NEXT_PUBLIC_SITE_DOMAIN: chessonchain.online
+      DATA_DIR: /data
+      DATABASE_PATH: /data/hitmeup.db
+      SESSION_SECRET: ${SESSION_SECRET}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      CRON_SECRET: ${CRON_SECRET}
+      MASTER_ADMIN_EMAIL: ${MASTER_ADMIN_EMAIL:-david@chessonchain.online}
+    volumes:
+      - hitmeup-data:/data
+    expose:
+      - "3000"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768M
+
+networks:
+  coolify:
+    external: true
+
+volumes:
+  hitmeup-data:

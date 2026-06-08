@@ -1,0 +1,42 @@
+http:
+  middlewares:
+    hitmeup-gzip:
+      compress: true
+  routers:
+    hitmeup-http:
+      middlewares:
+        - redirect-to-https@file
+      entryPoints:
+        - http
+      service: hitmeup
+      rule: Host(`hitmeup.chessonchain.online`)
+    hitmeup-https:
+      middlewares:
+        - hitmeup-gzip
+      entryPoints:
+        - https
+      service: hitmeup
+      rule: Host(`hitmeup.chessonchain.online`)
+      tls:
+        certresolver: letsencrypt
+    hitmeup-wildcard-http:
+      middlewares:
+        - redirect-to-https@file
+      entryPoints:
+        - http
+      service: hitmeup
+      rule: HostRegexp(`^[a-z0-9-]+\.chessonchain\.online$`) && !Host(`coolify.chessonchain.online`) && !Host(`dev.chessonchain.online`) && !Host(`hitmeup.chessonchain.online`)
+    hitmeup-wildcard-https:
+      middlewares:
+        - hitmeup-gzip
+      entryPoints:
+        - https
+      service: hitmeup
+      rule: HostRegexp(`^[a-z0-9-]+\.chessonchain\.online$`) && !Host(`coolify.chessonchain.online`) && !Host(`dev.chessonchain.online`) && !Host(`hitmeup.chessonchain.online`)
+      tls:
+        certresolver: letsencrypt
+  services:
+    hitmeup:
+      loadBalancer:
+        servers:
+          - url: "http://hitmeup:3000"

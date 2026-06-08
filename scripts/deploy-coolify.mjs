@@ -132,31 +132,69 @@ async function configureApp(appUuid) {
   await coolify(`/applications/${appUuid}`, {
     method: "PATCH",
     body: JSON.stringify({
-      domains: `${PUBLIC_URL.replace(/\/$/, "")},https://*.chessonchain.online`,
+      domains: PUBLIC_URL.replace(/\/$/, ""),
       health_check_enabled: true,
       health_check_path: "/",
       health_check_port: "3000",
-      limits_memory: "512m",
+      limits_memory: "768m",
       limits_cpus: "1.0",
     }),
-  }).catch((e) => console.warn("PATCH domains:", e.message));
+  }).catch((e) => console.warn("PATCH app:", e.message));
 
   await coolify(`/applications/${appUuid}/restart`, { method: "POST", body: "{}" });
+}
+
+async function ensureStorage(appUuid) {
+  const storages = await coolify(`/applications/${appUuid}/storages`).catch(() => null);
+  const hasData = storages?.persistent_storages?.some((s) => s.mount_path === "/data");
+  if (!hasData) {
+    await coolify(`/applications/${appUuid}/storages`, {
+      method: "POST",
+      body: JSON.stringify({
+        type: "persistent",
+        name: "hitmeup-data",
+        mount_path: "/data",
+      }),
+    }).catch((e) => console.warn("Storage create:", e.message));
+  }
 }
 
 async function deploy() {
   const existing = await findExisting();
   if (existing) {
     console.log(`App exists: ${existing.name} (${existing.uuid})`);
-    await coolify(`/applications/${existing.uuid}`, {
-      method: "PATCH",
-      body: JSON.stringify({
-        docker_registry_image_name: IMAGE.split(":")[0],
-        docker_registry_image_tag: IMAGE.split(":")[1] ?? "latest",
-      }),
-    }).catch(() => {});
     await configureApp(existing.uuid);
+    await ensureStorage(existing.uuid);
+    await coolify(`/applications/${existing.uuid}/restart`, { method: "POST", body: "{}" });
     return existing.uuid;
+  }
+
+  const useGit = process.argv.includes("--git") || !process.argv.find((a) => a.startsWith("--image="));
+  if (useGit) {
+    const body = {
+      project_uuid: PROJECT_UUID,
+      server_uuid: SERVER_UUID,
+      environment_name: "production",
+      environment_uuid: "fyrruzibpggdfy1no50n16o1",
+      name: APP_NAME,
+      description: "hitmeup static site hoster",
+      git_repository: "https://github.com/David-glitc/hitmeup",
+      git_branch: "main",
+      build_pack: "dockerfile",
+      ports_exposes: "3000",
+      domains: PUBLIC_URL.replace(/\/$/, ""),
+      is_auto_deploy_enabled: true,
+      limits_memory: "768m",
+      limits_cpus: "1.0",
+    };
+    const created = await coolify("/applications/public", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+    console.log("Created git application:", created.uuid);
+    await configureApp(created.uuid);
+    await ensureStorage(created.uuid);
+    return created.uuid;
   }
 
   const [imageName, imageTag = "latest"] = IMAGE.split(":");
@@ -179,6 +217,7 @@ async function deploy() {
   });
   console.log("Created application:", created.uuid);
   await configureApp(created.uuid);
+  await ensureStorage(created.uuid);
   return created.uuid;
 }
 
